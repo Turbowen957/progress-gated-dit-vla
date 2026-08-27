@@ -1,0 +1,76 @@
+name: libero_long_10
+
+shape_meta: &shape_meta
+  obs:
+    agentview_rgb:
+      shape: [3, 128, 128]
+      type: rgb
+    eye_in_hand_rgb:
+      shape: [3, 128, 128]
+      type: rgb
+    ee_pos:
+      shape: [3]
+      type: low_dim
+    ee_ori:
+      shape: [3]
+      type: low_dim
+    gripper_states:
+      shape: [2]
+      type: low_dim
+    joint_states:
+      shape: [7]
+      type: low_dim
+  action:
+    shape: [7]
+
+task_name: &task_name libero_long_all
+dataset_type: &dataset_type ph
+
+# Configure these paths through environment variables before training/evaluation.
+dataset_path: &dataset_path ${oc.env:LIBERO_DATASET_PATH}
+task_emb_path: &task_emb_path ${oc.env:LIBERO_TEXT_EMB_PATH,libero_10_text_embs.pt}
+
+env_runner:
+  _target_: diffusion_policy.env_runner.libero_runner.LiberoRunner
+  eval_episodes: 10
+  max_steps: 600
+  n_obs_steps: 2
+  n_action_steps: 8
+  fps: 10
+  task_suite_name: libero_10
+  task_emb_path: *task_emb_path
+  task_order_list:
+    - KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it
+    - KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it
+    - KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it
+    - KITCHEN_SCENE8_put_both_moka_pots_on_the_stove
+    - LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket
+    - LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket
+    - LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket
+    - LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate
+    - LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate
+    - STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy
+  log_video: false
+  video_dir: eval_videos
+  video_fps: 10
+  save_failures_only: false
+  max_videos_per_task: 3
+  log_wandb_video: false
+
+dataset:
+  _target_: diffusion_policy.dataset.robomimic_replay_image_dataset.RobomimicReplayImageDataset
+  shape_meta: *shape_meta
+  dataset_path: *dataset_path
+  task_emb_path: *task_emb_path
+  episodes_per_task: 50
+  # Keep the dataset tensors on CPU so multi-worker data loading remains safe.
+  device: cpu
+  horizon: 16
+  pad_before: 1
+  pad_after: 7
+  n_obs_steps: 2
+  use_cache: true
+  seed: 42
+  val_ratio: 0.02
+  abs_action: false
+  rotation_rep: axis_angle
